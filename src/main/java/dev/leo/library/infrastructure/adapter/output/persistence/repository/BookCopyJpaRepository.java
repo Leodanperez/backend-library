@@ -12,4 +12,8 @@ public interface BookCopyJpaRepository extends JpaRepository<BookCopyEntity, Lon
     List<BookCopyEntity> findByStatus(CopyStatus status);
     Optional<BookCopyEntity> findByCode(String code);
     boolean existsByCode(String code);
+
+    long countByBookId(Long bookId);
+
+    long countByBookIdAndStatusIn(Long bookId, java.util.Collection<CopyStatus> statuses);
 }

@@ -43,9 +43,9 @@ class UserServiceTest {
                 .id(1L).firstName("John").lastName("Doe")
                 .email("john@example.com").password("encoded").role(UserRole.STUDENT).active(true).build();
         request = new UserRequest("John", "Doe", "john@example.com", "password123",
-                "555-1234", "123 Main St", null, UserRole.STUDENT, null);
+                "555-1234", "123 Main St", null, UserRole.STUDENT, null, null, null, null, null, null);
         updateRequest = new UserUpdateRequest("John", "Doe", "john@example.com",
-                null, null, null, UserRole.STUDENT, null);
+                null, null, null, UserRole.STUDENT, null, null, null, null, null, null);
     }
 
     @Test
@@ -127,7 +127,7 @@ class UserServiceTest {
     @Test
     void save_defaultsRoleToStudent_whenRoleIsNull() {
         UserRequest noRole = new UserRequest("Ana", "Lopez", "ana@example.com", "pass123",
-                null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
         UserEntity saved = UserEntity.builder().id(2L).email("ana@example.com").role(UserRole.STUDENT).active(true).build();
         when(repository.existsByEmail("ana@example.com")).thenReturn(false);
         when(passwordEncoder.encode("pass123")).thenReturn("encoded");
@@ -151,7 +151,7 @@ class UserServiceTest {
     @Test
     void update_throwsIllegalStateException_whenNewEmailAlreadyTaken() {
         UserUpdateRequest newEmail = new UserUpdateRequest("John", "Doe", "taken@example.com",
-                null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
         when(repository.findById(1L)).thenReturn(Optional.of(user));
         when(repository.existsByEmail("taken@example.com")).thenReturn(true);
 

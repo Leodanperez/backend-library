@@ -7,10 +7,14 @@ import dev.leo.library.application.dto.response.BookResponse;
 import dev.leo.library.application.dto.response.BookCopyResponse;
 import dev.leo.library.application.dto.response.SelectOptionsResponse.SelectItem;
 import dev.leo.library.domain.exception.BookNotFoundException;
+import dev.leo.library.domain.model.CopyStatus;
+import dev.leo.library.domain.model.ReservationStatus;
 import dev.leo.library.domain.port.input.BookUseCase;
 import dev.leo.library.infrastructure.adapter.output.persistence.adapter.BookSpec;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity;
+import dev.leo.library.infrastructure.adapter.output.persistence.entity.AuthorEntity;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.BookEntity;
+import dev.leo.library.infrastructure.adapter.output.persistence.entity.PublisherEntity;
 import dev.leo.library.infrastructure.adapter.output.persistence.repository.BookCopyJpaRepository;
 import dev.leo.library.infrastructure.adapter.output.persistence.repository.BookJpaRepository;
 import dev.leo.library.infrastructure.adapter.output.persistence.repository.LoanJpaRepository;
@@ -33,6 +37,22 @@ public class BookService implements BookUseCase {
     private final BookCopyJpaRepository bookCopyRepository;
     private final LoanJpaRepository loanRepository;
     private final AuthorService authorService;
+    private final PublisherService publisherService;
+    private final dev.leo.library.infrastructure.adapter.output.persistence.repository.ReservationJpaRepository reservationRepository;
+
+    private PublisherEntity resolvePublisher(Long publisherId) {
+        return publisherId == null ? null : publisherService.findEntityById(publisherId);
+    }
+
+    private Set<AuthorEntity> resolveCoAuthors(BookRequest dto) {
+        Set<AuthorEntity> result = new HashSet<>();
+        if (dto.coAuthorIds() == null) return result;
+        dto.coAuthorIds().stream()
+                .filter(id -> id != null && !id.equals(dto.authorId()))
+                .distinct()
+                .forEach(id -> result.add(authorService.findEntityById(id)));
+        return result;
+    }
     private final CategoryService categoryService;
 
     @Override
@@ -66,13 +86,29 @@ public class BookService implements BookUseCase {
     }
 
     @Override
-    public BookDetailResponse detailCatalog(Long id) {
+    public BookDetailResponse detailCatalog(Long id, Long userId) {
         BookEntity book = findEntityById(id);
         List<BookCopyEntity> copies = bookCopyRepository.findByBookId(id);
         List<Long> copyIds = copies.stream().map(BookCopyEntity::getId).toList();
         Set<Long> requestedIds = copyIds.isEmpty() ? Set.of() : new HashSet<>(loanRepository.findRequestedCopyIds(copyIds));
         List<BookCopyResponse> copyResponses = copies.stream().map(BookCopyResponse::from).toList();
-        return BookDetailResponse.from(BookResponse.from(book), copyResponses, requestedIds);
+        boolean requestedByMe = userId != null && loanRepository.existsActiveRequestByUserAndBook(userId, id);
+
+        // Reserva activa del usuario: si está lista (READY), su ejemplar apartado debe poder pedirse.
+        Set<Long> reservedForMe = new HashSet<>();
+        String myReservationStatus = null;
+        if (userId != null) {
+            for (BookCopyEntity c : copies) {
+                if (c.getStatus() == CopyStatus.RESERVED
+                        && reservationRepository.findFirstByBookCopyIdAndUserIdAndStatus(c.getId(), userId, ReservationStatus.READY).isPresent()) {
+                    reservedForMe.add(c.getId());
+                }
+            }
+            if (!reservedForMe.isEmpty()) myReservationStatus = ReservationStatus.READY.name();
+            else if (reservationRepository.existsByUserIdAndBookIdAndStatusIn(userId, id, List.of(ReservationStatus.WAITING)))
+                myReservationStatus = ReservationStatus.WAITING.name();
+        }
+        return BookDetailResponse.from(BookResponse.from(book), copyResponses, requestedIds, requestedByMe, myReservationStatus, reservedForMe);
     }
 
     @Override
@@ -97,8 +133,9 @@ public class BookService implements BookUseCase {
         return BookResponse.from(repository.save(BookEntity.builder()
                 .title(dto.title()).isbn(dto.isbn()).description(dto.description())
                 .publicationYear(dto.publicationYear()).pages(dto.pages())
-                .language(dto.language()).publisher(dto.publisher()).coverUrl(dto.coverUrl())
+                .language(dto.language()).publisher(resolvePublisher(dto.publisherId())).coverUrl(dto.coverUrl())
                 .author(authorService.findEntityById(dto.authorId()))
+                .coAuthors(resolveCoAuthors(dto))
                 .category(categoryService.findEntityById(dto.categoryId()))
                 .active(true).build()));
     }
@@ -111,8 +148,9 @@ public class BookService implements BookUseCase {
             throw new IllegalStateException("El ISBN ya está registrado: " + dto.isbn());
         book.setTitle(dto.title()); book.setIsbn(dto.isbn()); book.setDescription(dto.description());
         book.setPublicationYear(dto.publicationYear()); book.setPages(dto.pages());
-        book.setLanguage(dto.language()); book.setPublisher(dto.publisher()); book.setCoverUrl(dto.coverUrl());
+        book.setLanguage(dto.language()); book.setPublisher(resolvePublisher(dto.publisherId())); book.setCoverUrl(dto.coverUrl());
         book.setAuthor(authorService.findEntityById(dto.authorId()));
+        book.setCoAuthors(resolveCoAuthors(dto));
         book.setCategory(categoryService.findEntityById(dto.categoryId()));
         repository.save(book);
     }

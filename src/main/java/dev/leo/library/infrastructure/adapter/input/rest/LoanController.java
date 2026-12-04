@@ -1,5 +1,6 @@
 package dev.leo.library.infrastructure.adapter.input.rest;
 
+import dev.leo.library.application.dto.request.LoanIncidentRequest;
 import dev.leo.library.application.dto.request.LoanRequest;
 import dev.leo.library.application.dto.request.LoanRequestDto;
 import dev.leo.library.application.dto.response.ActiveLoanResponse;
@@ -12,6 +13,7 @@ import dev.leo.library.infrastructure.security.UserPrincipal;
 import dev.leo.library.shared.dto.PaginatedResponse;
 import dev.leo.library.shared.dto.SuccessResponse;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -58,13 +60,13 @@ public class LoanController {
     }
 
     @GetMapping("/my/summary")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'STAFF')")
     public MyLoanSummaryResponse mySummary(@AuthenticationPrincipal UserPrincipal principal) {
         return useCase.getSummary(principal.user().getId());
     }
 
     @GetMapping("/my/history")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'STAFF')")
     public PaginatedResponse<MyLoanResponse> myHistory(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(defaultValue = "1") int page,
@@ -73,7 +75,7 @@ public class LoanController {
     }
 
     @GetMapping("/my")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'STAFF')")
     public PaginatedResponse<MyLoanResponse> myLoans(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) Long loanStatusId,
@@ -89,7 +91,7 @@ public class LoanController {
 
     // Estudiante solicita un préstamo online → queda en estado REQUESTED
     @PostMapping("/request")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'STAFF')")
     public ResponseEntity<SuccessResponse> requestLoan(
             @Valid @RequestBody LoanRequestDto dto,
             @AuthenticationPrincipal UserPrincipal principal) {
@@ -128,13 +130,33 @@ public class LoanController {
 
     record ReturnRequest(String observations) {}
 
+    @Operation(summary = "Reportar pérdida del ejemplar y generar multa")
+    @PatchMapping("/{id}/lost")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<SuccessResponse> reportLost(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) LoanIncidentRequest body) {
+        useCase.reportLost(id, body != null ? body.amount() : null, body != null ? body.observations() : null);
+        return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Pérdida registrada y multa generada"));
+    }
+
+    @Operation(summary = "Devolver el ejemplar con daño y generar multa")
+    @PatchMapping("/{id}/return-damaged")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
+    public ResponseEntity<SuccessResponse> returnDamaged(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) LoanIncidentRequest body) {
+        useCase.returnDamaged(id, body != null ? body.amount() : null, body != null ? body.observations() : null);
+        return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Devolución con daño registrada"));
+    }
+
     @PatchMapping("/{id}/renew")
     @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<SuccessResponse> renewLoan(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "14") int days) {
-        useCase.renewLoan(id, days);
-        return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Préstamo renovado por " + days + " días"));
+            @RequestParam(required = false) Integer days) {
+        useCase.renewLoan(id, days != null ? days : 0);
+        return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Préstamo renovado correctamente"));
     }
 
     @PatchMapping("/{id}/cancel")
@@ -146,7 +168,7 @@ public class LoanController {
 
     // Estudiante cancela su propia solicitud (solo si está en REQUESTED)
     @PatchMapping("/{id}/cancel/my")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'STAFF')")
     public ResponseEntity<SuccessResponse> cancelMyLoan(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal principal) {

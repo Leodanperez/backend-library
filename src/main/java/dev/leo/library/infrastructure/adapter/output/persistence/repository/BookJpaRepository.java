@@ -13,7 +13,7 @@ public interface BookJpaRepository extends JpaRepository<BookEntity, Long>, JpaS
     Optional<BookEntity> findByIsbn(String isbn);
     boolean existsByIsbn(String isbn);
 
-    @Query("SELECT COUNT(b) FROM BookEntity b WHERE b.author.id = :authorId AND b.active = true")
+    @Query("SELECT COUNT(b) FROM BookEntity b WHERE b.active = true AND (b.author.id = :authorId OR EXISTS (SELECT ca.id FROM b.coAuthors ca WHERE ca.id = :authorId))")
     long countActiveByAuthorId(@Param("authorId") Long authorId);
 
     @Query("SELECT COUNT(b) FROM BookEntity b WHERE b.category.id = :categoryId AND b.active = true")

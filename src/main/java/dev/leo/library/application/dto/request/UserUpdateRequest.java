@@ -1,6 +1,7 @@
 package dev.leo.library.application.dto.request;
 
 import dev.leo.library.domain.model.UserRole;
+import dev.leo.library.domain.model.AcademicStatus;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 
@@ -29,5 +30,19 @@ public record UserUpdateRequest(
         LocalDate birthDate,
 
         UserRole role,
-        Boolean active
+        Boolean active,
+
+        @Size(max = 20, message = "El documento no puede superar los 20 caracteres")
+        String documentNumber,
+
+        @Size(max = 30, message = "El código institucional no puede superar los 30 caracteres")
+        String institutionalCode,
+
+        Long careerId,
+
+        @Min(value = 1, message = "El semestre debe ser al menos 1")
+        @Max(value = 20, message = "El semestre no puede superar 20")
+        Integer semester,
+
+        AcademicStatus academicStatus
 ) {}

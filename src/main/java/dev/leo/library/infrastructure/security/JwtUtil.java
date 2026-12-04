@@ -23,10 +23,10 @@ import java.util.UUID;
 @Slf4j
 public class JwtUtil {
 
-    @Value("classpath:keys/private.pem")
+    @Value("${jwt.private-key}")
     private Resource privateKeyResource;
 
-    @Value("classpath:keys/public.pem")
+    @Value("${jwt.public-key}")
     private Resource publicKeyResource;
 
     @Value("${jwt.access-expiration:1800000}")

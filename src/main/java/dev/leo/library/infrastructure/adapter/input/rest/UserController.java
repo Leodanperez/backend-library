@@ -1,5 +1,6 @@
 package dev.leo.library.infrastructure.adapter.input.rest;
 
+import dev.leo.library.application.dto.request.ResetPasswordRequest;
 import dev.leo.library.application.dto.request.UserRequest;
 import dev.leo.library.application.dto.request.UserUpdateRequest;
 import dev.leo.library.application.dto.response.UserResponse;
@@ -8,6 +9,7 @@ import dev.leo.library.domain.port.input.UserUseCase;
 import dev.leo.library.shared.dto.PaginatedResponse;
 import dev.leo.library.shared.dto.SuccessResponse;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -75,5 +77,13 @@ public class UserController {
     public ResponseEntity<SuccessResponse> delete(@PathVariable Long id) {
         useCase.delete(id);
         return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Usuario eliminado correctamente"));
+    }
+
+    @Operation(summary = "Restablecer la contraseña de un usuario (solo ADMIN)")
+    @PatchMapping("/{id}/reset-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SuccessResponse> resetPassword(@PathVariable Long id, @Valid @RequestBody ResetPasswordRequest dto) {
+        useCase.resetPassword(id, dto.newPassword());
+        return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Contraseña restablecida correctamente"));
     }
 }

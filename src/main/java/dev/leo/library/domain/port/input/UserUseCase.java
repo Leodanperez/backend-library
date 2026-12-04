@@ -20,4 +20,6 @@ public interface UserUseCase {
     void delete(Long id);
     UserEntity findEntityById(Long id);
     UserEntity findByEmail(String email);
+    void changePassword(Long id, String currentPassword, String newPassword);
+    void resetPassword(Long id, String newPassword);
 }

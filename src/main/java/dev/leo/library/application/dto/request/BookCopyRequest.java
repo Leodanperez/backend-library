@@ -26,6 +26,5 @@ public record BookCopyRequest(
         @Digits(integer = 8, fraction = 2, message = "El precio no tiene un formato válido (máximo 8 enteros y 2 decimales)")
         BigDecimal price,
 
-        @Size(max = 100, message = "La ubicación no puede superar los 100 caracteres")
-        String location
+        Long locationId
 ) {}

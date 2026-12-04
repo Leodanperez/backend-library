@@ -2,7 +2,6 @@ package dev.leo.library.application.service;
 
 import dev.leo.library.application.dto.request.AuthorRequest;
 import dev.leo.library.application.dto.response.AuthorResponse;
-import dev.leo.library.application.dto.response.SelectOptionsResponse.SelectItem;
 import dev.leo.library.domain.exception.AuthorNotFoundException;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.AuthorEntity;
 import dev.leo.library.infrastructure.adapter.output.persistence.repository.AuthorJpaRepository;

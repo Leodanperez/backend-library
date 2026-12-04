@@ -22,10 +22,12 @@ public class DataSeeder implements ApplicationRunner {
     private final UserJpaRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final LoanStatusJpaRepository loanStatusRepository;
+    private final dev.leo.library.infrastructure.adapter.output.persistence.repository.LoanPolicyJpaRepository loanPolicyRepository;
 
     @Override
     public void run(ApplicationArguments args) {
         seedLoanStatuses();
+        seedLoanPolicies();
         seedUsers();
     }
 
@@ -35,12 +37,30 @@ public class DataSeeder implements ApplicationRunner {
                 new SeedStatus("PENDING",   "Préstamo aprobado y activo"),
                 new SeedStatus("RETURNED",  "Libro devuelto"),
                 new SeedStatus("OVERDUE",   "Préstamo vencido"),
-                new SeedStatus("CANCELLED", "Préstamo cancelado")
+                new SeedStatus("CANCELLED", "Préstamo cancelado"),
+                new SeedStatus("LOST",      "Ejemplar perdido por el usuario")
         ).forEach(seed -> {
             if (loanStatusRepository.findByName(seed.name()).isEmpty()) {
                 loanStatusRepository.save(LoanStatusEntity.builder()
                         .name(seed.name()).description(seed.description()).active(true).build());
                 log.info("Seeded loan status: {}", seed.name());
+            }
+        });
+    }
+
+    private void seedLoanPolicies() {
+        record Seed(UserRole role, int loanDays, int maxActive, int maxRenewals, int renewalDays) {}
+        List.of(
+                new Seed(UserRole.STUDENT, 14, 3, 3, 7),
+                new Seed(UserRole.TEACHER, 30, 10, 5, 14),
+                new Seed(UserRole.STAFF,   21, 5, 3, 7)
+        ).forEach(s -> {
+            if (loanPolicyRepository.findByRole(s.role()).isEmpty()) {
+                loanPolicyRepository.save(dev.leo.library.infrastructure.adapter.output.persistence.entity.LoanPolicyEntity.builder()
+                        .role(s.role()).loanDays(s.loanDays()).maxActiveLoans(s.maxActive())
+                        .maxRenewals(s.maxRenewals()).renewalDays(s.renewalDays())
+                        .finePerDay(new java.math.BigDecimal("1.00")).maxPendingFine(java.math.BigDecimal.ZERO).build());
+                log.info("Seeded loan policy: {}", s.role());
             }
         });
     }

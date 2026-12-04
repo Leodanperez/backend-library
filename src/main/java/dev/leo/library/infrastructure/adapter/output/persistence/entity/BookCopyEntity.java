@@ -40,8 +40,9 @@ public class BookCopyEntity {
     @Column(name = "price", precision = 10, scale = 2)
     private BigDecimal price;
 
-    @Column(name = "location", length = 100)
-    private String location;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private LocationEntity location;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

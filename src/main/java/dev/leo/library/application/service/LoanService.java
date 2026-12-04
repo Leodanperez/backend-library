@@ -11,7 +11,14 @@ import dev.leo.library.application.dto.response.MyLoanSummaryResponse;
 import dev.leo.library.domain.exception.BookCopyNotFoundException;
 import dev.leo.library.domain.exception.LoanNotFoundException;
 import dev.leo.library.domain.exception.LoanStatusNotFoundException;
+import dev.leo.library.domain.model.AcademicStatus;
+import dev.leo.library.domain.model.CopyCondition;
 import dev.leo.library.domain.model.CopyStatus;
+import dev.leo.library.domain.model.FineType;
+import dev.leo.library.domain.model.NotificationType;
+import dev.leo.library.infrastructure.adapter.output.persistence.entity.LoanPolicyEntity;
+import dev.leo.library.infrastructure.adapter.output.persistence.entity.UserEntity;
+import java.math.BigDecimal;
 import dev.leo.library.domain.port.input.LoanUseCase;
 import dev.leo.library.infrastructure.adapter.output.persistence.adapter.LoanSpec;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity;
@@ -35,13 +42,54 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class LoanService implements LoanUseCase {
 
-    private static final int MAX_RENEWALS = 3;
-    private static final Set<String> TERMINAL_STATUSES = Set.of("RETURNED", "CANCELLED");
+    private static final Set<String> TERMINAL_STATUSES = Set.of("RETURNED", "CANCELLED", "LOST");
 
     private final LoanJpaRepository loanRepository;
     private final BookCopyJpaRepository bookCopyRepository;
     private final LoanStatusJpaRepository loanStatusRepository;
     private final UserService userService;
+    private final LoanPolicyService policyService;
+    private final FineService fineService;
+    private final ReservationService reservationService;
+    private final NotificationService notificationService;
+
+    /** El ejemplar debe estar disponible, o apartado (RESERVED) para este mismo usuario. */
+    private void requireCopyLoanable(BookCopyEntity copy, Long userId) {
+        if (!copy.getBook().isActive())
+            throw new IllegalStateException("El libro está desactivado y no se puede prestar");
+        if (copy.getStatus() == CopyStatus.AVAILABLE) {
+            requireNotRequestedByOthers(copy);
+            return;
+        }
+        if (copy.getStatus() == CopyStatus.RESERVED && reservationService.fulfillReservation(copy, userId)) return;
+        throw new IllegalStateException("El ejemplar no está disponible para préstamo");
+    }
+
+    /** Un ejemplar con una solicitud pendiente de otro usuario no se puede pedir de nuevo. */
+    private void requireNotRequestedByOthers(BookCopyEntity copy) {
+        if (loanRepository.existsByBookCopyIdAndLoanStatus_Name(copy.getId(), "REQUESTED"))
+            throw new IllegalStateException("Este ejemplar ya fue solicitado por otro usuario. Elige otro ejemplar o reserva el libro");
+    }
+
+    /** Valida deuda, préstamos vencidos y cupo máximo según la política del rol del usuario. */
+    private LoanPolicyEntity validateBorrowingAllowed(UserEntity user, boolean countRequested) {
+        if (user.getAcademicStatus() != null && user.getAcademicStatus() != AcademicStatus.ACTIVE)
+            throw new IllegalStateException("El usuario no tiene estado académico activo (" + user.getAcademicStatus() + ")");
+        LoanPolicyEntity policy = policyService.getPolicyFor(user.getRole());
+        fineService.assertNoBlockingDebt(user.getId(), policy.getMaxPendingFine());
+        if (loanRepository.countOverdueByUserId(user.getId()) > 0)
+            throw new IllegalStateException("El usuario tiene préstamos vencidos. Debe devolverlos antes de pedir otro libro");
+        long used = loanRepository.countActiveByUserId(user.getId())
+                + (countRequested ? loanRepository.countByUserIdAndStatus(user.getId(), "REQUESTED") : 0);
+        if (used >= policy.getMaxActiveLoans())
+            throw new IllegalStateException("Se alcanzó el máximo de préstamos permitidos (" + policy.getMaxActiveLoans() + ")");
+        return policy;
+    }
+
+    private void validateRequestedDueDate(LocalDateTime dueDate, LoanPolicyEntity policy) {
+        if (dueDate != null && dueDate.isAfter(LocalDateTime.now().plusDays(policy.getLoanDays())))
+            throw new IllegalArgumentException("El plazo máximo de préstamo es de " + policy.getLoanDays() + " días");
+    }
 
     private LoanStatusEntity getStatusByName(String name) {
         return loanStatusRepository.findByName(name)
@@ -149,12 +197,13 @@ public class LoanService implements LoanUseCase {
                 .orElseThrow(() -> new BookCopyNotFoundException(dto.bookCopyId()));
         if (!copy.getBook().getId().equals(bookId))
             throw new IllegalArgumentException("El ejemplar no pertenece al libro indicado");
-        if (copy.getStatus() != CopyStatus.AVAILABLE)
-            throw new IllegalStateException("El ejemplar no está disponible para préstamo");
+        requireCopyLoanable(copy, studentId);
         if (loanRepository.existsActiveRequestByUserAndBook(studentId, bookId))
             throw new IllegalStateException("Ya tienes una solicitud activa para este libro");
+        UserEntity student = userService.findEntityById(studentId);
+        validateRequestedDueDate(dto.dueDate(), validateBorrowingAllowed(student, true));
         loanRepository.save(LoanEntity.builder()
-                .bookCopy(copy).user(userService.findEntityById(studentId))
+                .bookCopy(copy).user(student)
                 .loanStatus(getStatusByName("REQUESTED"))
                 .loanDate(LocalDateTime.now()).dueDate(dto.dueDate())
                 .renewalCount(0).observations(dto.observations()).build());
@@ -165,12 +214,13 @@ public class LoanService implements LoanUseCase {
     public void requestLoan(LoanRequestDto dto, Long studentId) {
         BookCopyEntity copy = bookCopyRepository.findById(dto.bookCopyId())
                 .orElseThrow(() -> new BookCopyNotFoundException(dto.bookCopyId()));
-        if (copy.getStatus() != CopyStatus.AVAILABLE)
-            throw new IllegalStateException("El ejemplar no está disponible para préstamo");
+        requireCopyLoanable(copy, studentId);
         if (loanRepository.existsActiveRequestByUserAndBook(studentId, copy.getBook().getId()))
             throw new IllegalStateException("Ya tienes una solicitud activa para este libro");
+        UserEntity student = userService.findEntityById(studentId);
+        validateRequestedDueDate(dto.dueDate(), validateBorrowingAllowed(student, true));
         loanRepository.save(LoanEntity.builder()
-                .bookCopy(copy).user(userService.findEntityById(studentId))
+                .bookCopy(copy).user(student)
                 .loanStatus(getStatusByName("REQUESTED"))
                 .loanDate(LocalDateTime.now()).dueDate(dto.dueDate())
                 .renewalCount(0).observations(dto.observations()).build());
@@ -185,10 +235,16 @@ public class LoanService implements LoanUseCase {
         BookCopyEntity copy = loan.getBookCopy();
         if (copy.getStatus() != CopyStatus.AVAILABLE)
             throw new IllegalStateException("El ejemplar ya no está disponible");
+        LoanPolicyEntity policy = validateBorrowingAllowed(loan.getUser(), false);
+        LocalDateTime maxDue = LocalDateTime.now().plusDays(policy.getLoanDays());
+        if (loan.getDueDate() == null || loan.getDueDate().isAfter(maxDue)) loan.setDueDate(maxDue);
         loan.setLoanStatus(getStatusByName("PENDING"));
         copy.setStatus(CopyStatus.LOANED);
         bookCopyRepository.save(copy);
         loanRepository.save(loan);
+        notificationService.notify(loan.getUser(), NotificationType.LOAN_APPROVED, "Préstamo aprobado",
+                "Tu solicitud de \"" + copy.getBook().getTitle() + "\" fue aprobada. Debes devolverlo antes del "
+                        + loan.getDueDate().toLocalDate() + ".");
     }
 
     @Override
@@ -196,10 +252,11 @@ public class LoanService implements LoanUseCase {
     public void save(LoanRequest dto) {
         BookCopyEntity copy = bookCopyRepository.findById(dto.bookCopyId())
                 .orElseThrow(() -> new BookCopyNotFoundException(dto.bookCopyId()));
-        if (copy.getStatus() != CopyStatus.AVAILABLE)
-            throw new IllegalStateException("El ejemplar no está disponible para préstamo");
+        requireCopyLoanable(copy, dto.userId());
+        UserEntity borrower = userService.findEntityById(dto.userId());
+        validateBorrowingAllowed(borrower, false);
         LoanEntity loan = LoanEntity.builder()
-                .bookCopy(copy).user(userService.findEntityById(dto.userId()))
+                .bookCopy(copy).user(borrower)
                 .loanStatus(getStatusByName("PENDING"))
                 .loanDate(dto.loanDate() != null ? dto.loanDate() : LocalDateTime.now())
                 .dueDate(dto.dueDate()).renewalCount(0).observations(dto.observations())
@@ -224,6 +281,49 @@ public class LoanService implements LoanUseCase {
         copy.setStatus(CopyStatus.AVAILABLE);
         bookCopyRepository.save(copy);
         loanRepository.save(loan);
+        fineService.chargeOverdueIfLate(loan, policyService.getPolicyFor(loan.getUser().getRole()));
+        reservationService.assignCopyToNextInQueue(copy);
+    }
+
+    @Override
+    @Transactional
+    public void reportLost(Long id, BigDecimal amount, String observations) {
+        LoanEntity loan = findEntityById(id);
+        requireOpenLoan(loan);
+        BookCopyEntity copy = loan.getBookCopy();
+        BigDecimal fineAmount = amount != null ? amount : copy.getPrice();
+        if (fineAmount == null || fineAmount.signum() <= 0)
+            throw new IllegalArgumentException("Debe indicar el monto de la multa por pérdida (el ejemplar no tiene precio registrado)");
+        loan.setLoanStatus(getStatusByName("LOST"));
+        if (observations != null) loan.setObservations(observations);
+        copy.setStatus(CopyStatus.LOST);
+        bookCopyRepository.save(copy);
+        loanRepository.save(loan);
+        fineService.registerFine(loan.getUser(), loan, FineType.LOST, fineAmount, "Pérdida del ejemplar " + copy.getCode());
+    }
+
+    @Override
+    @Transactional
+    public void returnDamaged(Long id, BigDecimal amount, String observations) {
+        LoanEntity loan = findEntityById(id);
+        requireOpenLoan(loan);
+        loan.setLoanStatus(getStatusByName("RETURNED"));
+        loan.setReturnDate(LocalDateTime.now());
+        if (observations != null) loan.setObservations(observations);
+        BookCopyEntity copy = loan.getBookCopy();
+        copy.setStatus(CopyStatus.DAMAGED);
+        copy.setCondition(CopyCondition.DAMAGED);
+        bookCopyRepository.save(copy);
+        loanRepository.save(loan);
+        fineService.chargeOverdueIfLate(loan, policyService.getPolicyFor(loan.getUser().getRole()));
+        if (amount != null && amount.signum() > 0)
+            fineService.registerFine(loan.getUser(), loan, FineType.DAMAGED, amount, "Daño del ejemplar " + copy.getCode());
+    }
+
+    private void requireOpenLoan(LoanEntity loan) {
+        String status = loan.getLoanStatus().getName();
+        if (!"PENDING".equals(status) && !"OVERDUE".equals(status))
+            throw new IllegalStateException("Solo se puede reportar un préstamo activo (estado actual: " + status.toLowerCase() + ")");
     }
 
     @Override
@@ -233,10 +333,16 @@ public class LoanService implements LoanUseCase {
         String status = loan.getLoanStatus().getName();
         if (TERMINAL_STATUSES.contains(status))
             throw new IllegalStateException("No se puede renovar un préstamo con estado: " + status.toLowerCase());
-        if (loan.getRenewalCount() >= MAX_RENEWALS)
-            throw new IllegalStateException("Se alcanzó el máximo de renovaciones permitidas (" + MAX_RENEWALS + ")");
-        loan.setDueDate(loan.getDueDate().plusDays(days));
+        LoanPolicyEntity policy = policyService.getPolicyFor(loan.getUser().getRole());
+        if (loan.getRenewalCount() >= policy.getMaxRenewals())
+            throw new IllegalStateException("Se alcanzó el máximo de renovaciones permitidas (" + policy.getMaxRenewals() + ")");
+        int renewDays = days > 0 ? days : policy.getRenewalDays();
+        if (renewDays > policy.getRenewalDays())
+            throw new IllegalArgumentException("Cada renovación puede extenderse como máximo " + policy.getRenewalDays() + " días");
+        fineService.assertNoBlockingDebt(loan.getUser().getId(), policy.getMaxPendingFine());
+        loan.setDueDate(loan.getDueDate().plusDays(renewDays));
         loan.setRenewalCount(loan.getRenewalCount() + 1);
+        loan.setReminderSent(false);
         if ("OVERDUE".equals(status))
             loan.setLoanStatus(getStatusByName("PENDING"));
         loanRepository.save(loan);
@@ -254,6 +360,7 @@ public class LoanService implements LoanUseCase {
         if (copy.getStatus() == CopyStatus.LOANED) {
             copy.setStatus(CopyStatus.AVAILABLE);
             bookCopyRepository.save(copy);
+            reservationService.assignCopyToNextInQueue(copy);
         }
         loanRepository.save(loan);
     }

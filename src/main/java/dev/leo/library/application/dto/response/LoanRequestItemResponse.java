@@ -36,7 +36,7 @@ public record LoanRequestItemResponse(
                 loan.getBookCopy().getBook().getCoverUrl(),
                 availableCopies,
                 loan.getBookCopy().getCode(),
-                loan.getBookCopy().getLocation(),
+                loan.getBookCopy().getLocation() != null ? loan.getBookCopy().getLocation().getName() : null,
                 loan.getUser().getFirstName() + " " + loan.getUser().getLastName(),
                 loan.getUser().getEmail(),
                 studentActiveLoans,

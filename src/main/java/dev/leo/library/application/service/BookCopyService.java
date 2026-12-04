@@ -9,6 +9,7 @@ import dev.leo.library.domain.model.CopyStatus;
 import dev.leo.library.domain.port.input.BookCopyUseCase;
 import dev.leo.library.infrastructure.adapter.output.persistence.adapter.BookCopySpec;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity;
+import dev.leo.library.infrastructure.adapter.output.persistence.entity.LocationEntity;
 import dev.leo.library.infrastructure.adapter.output.persistence.repository.BookCopyJpaRepository;
 import dev.leo.library.shared.dto.PaginatedResponse;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,12 @@ public class BookCopyService implements BookCopyUseCase {
 
     private final BookCopyJpaRepository repository;
     private final BookService bookService;
+    private final ReservationService reservationService;
+    private final LocationService locationService;
+
+    private LocationEntity resolveLocation(Long locationId) {
+        return locationId == null ? null : locationService.findEntityById(locationId);
+    }
 
     @Override
     public List<SelectItem> findAllForSelect() {
@@ -57,11 +64,13 @@ public class BookCopyService implements BookCopyUseCase {
     public BookCopyResponse save(BookCopyRequest dto) {
         if (repository.existsByCode(dto.code()))
             throw new IllegalStateException("El código del ejemplar ya existe: " + dto.code());
-        return BookCopyResponse.from(repository.save(BookCopyEntity.builder()
+        BookCopyEntity saved = repository.save(BookCopyEntity.builder()
                 .book(bookService.findEntityById(dto.bookId())).code(dto.code())
                 .status(dto.status() != null ? dto.status() : CopyStatus.AVAILABLE)
                 .condition(dto.condition()).acquisitionDate(dto.acquisitionDate())
-                .price(dto.price()).location(dto.location()).build()));
+                .price(dto.price()).location(resolveLocation(dto.locationId())).build());
+        reservationService.assignCopyToNextInQueue(saved);
+        return BookCopyResponse.from(saved);
     }
 
     @Override
@@ -75,7 +84,7 @@ public class BookCopyService implements BookCopyUseCase {
         if (dto.condition() != null) copy.setCondition(dto.condition());
         copy.setAcquisitionDate(dto.acquisitionDate());
         copy.setPrice(dto.price());
-        copy.setLocation(dto.location());
+        copy.setLocation(resolveLocation(dto.locationId()));
         repository.save(copy);
     }
 
@@ -109,6 +118,7 @@ public class BookCopyService implements BookCopyUseCase {
         copy.setStatus(CopyStatus.AVAILABLE);
         copy.setCondition(CopyCondition.FAIR);
         repository.save(copy);
+        reservationService.assignCopyToNextInQueue(copy);
     }
 
     @Override

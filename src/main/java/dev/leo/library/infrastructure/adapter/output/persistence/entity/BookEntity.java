@@ -34,8 +34,9 @@ public class BookEntity {
     @Column(name = "language", length = 50)
     private String language;
 
-    @Column(name = "publisher", length = 150)
-    private String publisher;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "publisher_id")
+    private PublisherEntity publisher;
 
     @Column(name = "cover_url", length = 500)
     private String coverUrl;
@@ -43,6 +44,14 @@ public class BookEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id", nullable = false)
     private AuthorEntity author;
+
+    /** Coautores adicionales al autor principal ({@link #author}). */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "book_co_authors",
+            joinColumns = @JoinColumn(name = "book_id"),
+            inverseJoinColumns = @JoinColumn(name = "author_id"))
+    @Builder.Default
+    private java.util.Set<AuthorEntity> coAuthors = new java.util.HashSet<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)

@@ -14,6 +14,7 @@ public record BookCopyResponse(
         CopyCondition condition,
         LocalDate acquisitionDate,
         BigDecimal price,
+        Long locationId,
         String location,
         Long bookId,
         String bookTitle,
@@ -23,7 +24,9 @@ public record BookCopyResponse(
     public static BookCopyResponse from(BookCopyEntity e) {
         return new BookCopyResponse(
                 e.getId(), e.getCode(), e.getStatus(), e.getCondition(),
-                e.getAcquisitionDate(), e.getPrice(), e.getLocation(),
+                e.getAcquisitionDate(), e.getPrice(),
+                e.getLocation() != null ? e.getLocation().getId() : null,
+                e.getLocation() != null ? e.getLocation().getName() : null,
                 e.getBook().getId(), e.getBook().getTitle(),
                 e.getCreatedAt(), e.getUpdatedAt()
         );

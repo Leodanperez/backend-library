@@ -1,6 +1,7 @@
 package dev.leo.library.application.dto.request;
 
 import jakarta.validation.constraints.*;
+import java.util.List;
 
 public record BookRequest(
         @NotBlank(message = "El título es obligatorio")
@@ -27,14 +28,15 @@ public record BookRequest(
         @Size(max = 50, message = "El idioma no puede superar los 50 caracteres")
         String language,
 
-        @Size(max = 150, message = "La editorial no puede superar los 150 caracteres")
-        String publisher,
+        Long publisherId,
 
         @Size(max = 500, message = "La URL de portada no puede superar los 500 caracteres")
         String coverUrl,
 
         @NotNull(message = "El autor es obligatorio")
         Long authorId,
+
+        List<Long> coAuthorIds,
 
         @NotNull(message = "La categoría es obligatoria")
         Long categoryId

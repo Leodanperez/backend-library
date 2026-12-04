@@ -1,6 +1,7 @@
 package dev.leo.library.infrastructure.adapter.output.persistence.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import dev.leo.library.domain.model.AcademicStatus;
 import dev.leo.library.domain.model.UserRole;
 import jakarta.persistence.*;
 import lombok.*;
@@ -47,6 +48,34 @@ public class UserEntity {
 
     @Column(name = "active", nullable = false)
     private boolean active;
+
+    @Column(name = "document_number", length = 20, unique = true)
+    private String documentNumber;
+
+    @Column(name = "institutional_code", length = 30, unique = true)
+    private String institutionalCode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "career_id")
+    private CareerEntity career;
+
+    @Column(name = "semester")
+    private Integer semester;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "academic_status", length = 20)
+    private AcademicStatus academicStatus;
+
+    @Builder.Default
+    @Column(name = "failed_login_attempts", nullable = false, columnDefinition = "integer default 0")
+    private int failedLoginAttempts = 0;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
+    @Builder.Default
+    @Column(name = "must_change_password", nullable = false, columnDefinition = "boolean default false")
+    private boolean mustChangePassword = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

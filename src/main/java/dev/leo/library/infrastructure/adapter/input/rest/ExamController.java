@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -39,6 +40,8 @@ public class ExamController {
     }
 
     @PostMapping
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @Operation(summary = "Crear examen")
     public ResponseEntity<SuccessResponse> save(@Valid @RequestBody ExamRequest dto) {
         ExamResponse saved = useCase.save(dto);
@@ -49,6 +52,8 @@ public class ExamController {
     }
 
     @PutMapping("/{id}")
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @Operation(summary = "Actualizar examen")
     public ResponseEntity<SuccessResponse> update(@PathVariable Long id, @Valid @RequestBody ExamRequest dto) {
         useCase.update(id, dto);
@@ -56,6 +61,8 @@ public class ExamController {
     }
 
     @PatchMapping("/{id}/activate")
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @Operation(summary = "Activar examen")
     public ResponseEntity<SuccessResponse> activate(@PathVariable Long id) {
         useCase.activate(id);
@@ -63,6 +70,8 @@ public class ExamController {
     }
 
     @PatchMapping("/{id}/deactivate")
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     @Operation(summary = "Desactivar examen")
     public ResponseEntity<SuccessResponse> deactivate(@PathVariable Long id) {
         useCase.deactivate(id);
@@ -70,6 +79,8 @@ public class ExamController {
     }
 
     @DeleteMapping("/{id}")
+
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Eliminar examen")
     public ResponseEntity<SuccessResponse> delete(@PathVariable Long id) {
         useCase.delete(id);

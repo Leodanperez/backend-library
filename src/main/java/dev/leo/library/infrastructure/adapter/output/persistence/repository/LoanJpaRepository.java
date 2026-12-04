@@ -17,11 +17,13 @@ public interface LoanJpaRepository extends JpaRepository<LoanEntity, Long>, JpaS
     List<LoanEntity> findByLoanStatus_NameAndDueDateBefore(String statusName, LocalDateTime date);
     List<LoanEntity> findByLoanStatus_NameAndLoanDateBefore(String statusName, LocalDateTime date);
 
+    List<LoanEntity> findByLoanStatus_NameAndReminderSentFalseAndDueDateBetween(String statusName, LocalDateTime from, LocalDateTime to);
+
     @Query("""
         SELECT COUNT(l) > 0 FROM LoanEntity l
         WHERE l.user.id = :userId
           AND l.bookCopy.id = :bookCopyId
-          AND l.loanStatus.name NOT IN ('RETURNED', 'CANCELLED')
+          AND l.loanStatus.name NOT IN ('RETURNED', 'CANCELLED', 'LOST')
         """)
     boolean existsActiveRequestByUserAndCopy(Long userId, Long bookCopyId);
 
@@ -29,7 +31,7 @@ public interface LoanJpaRepository extends JpaRepository<LoanEntity, Long>, JpaS
         SELECT COUNT(l) > 0 FROM LoanEntity l
         WHERE l.user.id = :userId
           AND l.bookCopy.book.id = :bookId
-          AND l.loanStatus.name NOT IN ('RETURNED', 'CANCELLED')
+          AND l.loanStatus.name NOT IN ('RETURNED', 'CANCELLED', 'LOST')
         """)
     boolean existsActiveRequestByUserAndBook(@Param("userId") Long userId, @Param("bookId") Long bookId);
 

@@ -23,6 +23,7 @@ public class OverdueScheduler {
 
     private final LoanJpaRepository loanRepository;
     private final LoanStatusJpaRepository loanStatusRepository;
+    private final dev.leo.library.application.service.NotificationService notificationService;
 
     // Cada hora: marca como VENCIDO los préstamos PENDING cuya fecha límite ya pasó
     @Scheduled(cron = "0 0 * * * *")
@@ -38,6 +39,10 @@ public class OverdueScheduler {
 
         overdueLoans.forEach(loan -> loan.setLoanStatus(overdueStatus));
         loanRepository.saveAll(overdueLoans);
+        overdueLoans.forEach(loan -> notificationService.notify(loan.getUser(),
+                dev.leo.library.domain.model.NotificationType.LOAN_OVERDUE, "Préstamo vencido",
+                "El préstamo de \"" + loan.getBookCopy().getBook().getTitle() + "\" venció el "
+                        + loan.getDueDate().toLocalDate() + ". Devuélvelo lo antes posible para evitar multas."));
         log.info("Se marcaron {} préstamo(s) como VENCIDO", overdueLoans.size());
     }
 

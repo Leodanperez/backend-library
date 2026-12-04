@@ -36,12 +36,12 @@ public class CatalogController {
     }
 
     @GetMapping("/{id}")
-    public BookDetailResponse detail(@PathVariable Long id) {
-        return bookUseCase.detailCatalog(id);
+    public BookDetailResponse detail(@PathVariable Long id, @AuthenticationPrincipal UserPrincipal principal) {
+        return bookUseCase.detailCatalog(id, principal != null ? principal.user().getId() : null);
     }
 
     @PostMapping("/{bookId}/request")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'STAFF')")
     public ResponseEntity<SuccessResponse> requestLoan(
             @PathVariable Long bookId,
             @Valid @RequestBody LoanRequestDto dto,

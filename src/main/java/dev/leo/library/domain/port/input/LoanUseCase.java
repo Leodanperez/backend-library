@@ -24,6 +24,8 @@ public interface LoanUseCase {
     void requestLoanFromCatalog(Long bookId, LoanRequestDto dto, Long studentId);
     void approveLoan(Long id, Long librarianId);
     void save(LoanRequest dto);
+    void reportLost(Long id, java.math.BigDecimal amount, String observations);
+    void returnDamaged(Long id, java.math.BigDecimal amount, String observations);
     void returnLoan(Long id, String observations);
     void renewLoan(Long id, int days);
     void cancelLoan(Long id);

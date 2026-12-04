@@ -8,4 +8,7 @@ import java.util.Optional;
 public interface UserJpaRepository extends JpaRepository<UserEntity, Long>, JpaSpecificationExecutor<UserEntity> {
     Optional<UserEntity> findByEmail(String email);
     boolean existsByEmail(String email);
+    boolean existsByDocumentNumber(String documentNumber);
+    boolean existsByInstitutionalCode(String institutionalCode);
+    boolean existsByCareerId(Long careerId);
 }

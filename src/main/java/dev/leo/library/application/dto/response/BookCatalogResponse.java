@@ -1,7 +1,5 @@
 package dev.leo.library.application.dto.response;
 
-import dev.leo.library.application.dto.response.BookResponse;
-
 public record BookCatalogResponse(
         Long id,
         String title,

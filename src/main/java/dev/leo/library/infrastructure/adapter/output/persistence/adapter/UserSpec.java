@@ -18,7 +18,9 @@ public class UserSpec {
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("firstName")), like),
                         cb.like(cb.lower(root.get("lastName")), like),
-                        cb.like(cb.lower(root.get("email")), like)
+                        cb.like(cb.lower(root.get("email")), like),
+                        cb.like(cb.lower(root.get("documentNumber")), like),
+                        cb.like(cb.lower(root.get("institutionalCode")), like)
                 ));
             }
             if (role != null)   predicates.add(cb.equal(root.get("role"), role));

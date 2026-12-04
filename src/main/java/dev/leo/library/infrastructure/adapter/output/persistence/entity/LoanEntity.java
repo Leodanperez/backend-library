@@ -42,6 +42,10 @@ public class LoanEntity {
     @Column(name = "renewal_count", nullable = false)
     private Integer renewalCount;
 
+    @Builder.Default
+    @Column(name = "reminder_sent", nullable = false, columnDefinition = "boolean default false")
+    private boolean reminderSent = false;
+
     @Column(name = "observations", columnDefinition = "TEXT")
     private String observations;
 

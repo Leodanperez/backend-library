@@ -3,6 +3,7 @@ package dev.leo.library.infrastructure.adapter.output.persistence.adapter;
 import dev.leo.library.domain.model.CopyCondition;
 import dev.leo.library.domain.model.CopyStatus;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity;
+import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 import java.util.ArrayList;
@@ -18,7 +19,7 @@ public class BookCopySpec {
                 String like = "%" + q.toLowerCase() + "%";
                 predicates.add(cb.or(
                         cb.like(cb.lower(root.get("code")), like),
-                        cb.like(cb.lower(root.get("location")), like)
+                        cb.like(cb.lower(root.join("location", JoinType.LEFT).get("name")), like)
                 ));
             }
             if (bookId != null)    predicates.add(cb.equal(root.get("book").get("id"), bookId));

@@ -8,6 +8,7 @@ import dev.leo.library.shared.dto.SuccessResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -34,6 +35,8 @@ public class LocationController {
     }
 
     @PostMapping
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<SuccessResponse> save(@Valid @RequestBody LocationRequest dto) {
         LocationResponse saved = useCase.save(dto);
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -43,24 +46,32 @@ public class LocationController {
     }
 
     @PutMapping("/{id}")
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<SuccessResponse> update(@PathVariable Long id, @Valid @RequestBody LocationRequest dto) {
         useCase.update(id, dto);
         return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Ubicación actualizada correctamente"));
     }
 
     @PatchMapping("/{id}/activate")
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<SuccessResponse> activate(@PathVariable Long id) {
         useCase.activate(id);
         return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Ubicación activada correctamente"));
     }
 
     @PatchMapping("/{id}/deactivate")
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<SuccessResponse> deactivate(@PathVariable Long id) {
         useCase.deactivate(id);
         return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Ubicación desactivada correctamente"));
     }
 
     @DeleteMapping("/{id}")
+
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<SuccessResponse> delete(@PathVariable Long id) {
         useCase.delete(id);
         return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Ubicación eliminada correctamente"));

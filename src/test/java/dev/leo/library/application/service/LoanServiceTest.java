@@ -39,6 +39,10 @@ class LoanServiceTest {
     @Mock private BookCopyJpaRepository bookCopyRepository;
     @Mock private LoanStatusJpaRepository loanStatusRepository;
     @Mock private UserService userService;
+    @Mock private LoanPolicyService policyService;
+    @Mock private FineService fineService;
+    @Mock private ReservationService reservationService;
+    @Mock private NotificationService notificationService;
     @InjectMocks private LoanService service;
 
     private BookCopyEntity copy;
@@ -49,7 +53,9 @@ class LoanServiceTest {
 
     @BeforeEach
     void setUp() {
-        BookEntity book = BookEntity.builder().id(10L).build();
+        lenient().when(policyService.getPolicyFor(any()))
+                .thenReturn(dev.leo.library.infrastructure.adapter.output.persistence.entity.LoanPolicyEntity.defaults());
+        BookEntity book = BookEntity.builder().id(10L).active(true).build();
         copy = BookCopyEntity.builder().id(1L).code("COPY-001").status(CopyStatus.AVAILABLE).book(book).build();
         user = UserEntity.builder().id(1L).email("john@example.com").active(true).build();
 
@@ -385,5 +391,132 @@ class LoanServiceTest {
         service.delete(1L);
 
         verify(loanRepository).delete(loan);
+    }
+
+    // ── políticas y multas ───────────────────────────────────────────────────
+
+    @Test
+    void requestLoan_throws_whenUserHasOverdueLoans() {
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(7), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(userService.findEntityById(1L)).thenReturn(user);
+        when(loanRepository.countOverdueByUserId(1L)).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.requestLoan(dto, 1L)).isInstanceOf(IllegalStateException.class);
+        verify(loanRepository, never()).save(any(LoanEntity.class));
+    }
+
+    @Test
+    void requestLoan_throws_whenMaxActiveLoansReached() {
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(7), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(userService.findEntityById(1L)).thenReturn(user);
+        when(loanRepository.countActiveByUserId(1L)).thenReturn(3L);
+
+        assertThatThrownBy(() -> service.requestLoan(dto, 1L)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void requestLoan_throws_whenDueDateExceedsPolicyDays() {
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(60), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(userService.findEntityById(1L)).thenReturn(user);
+
+        assertThatThrownBy(() -> service.requestLoan(dto, 1L)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void requestLoan_throws_whenAcademicStatusNotActive() {
+        user.setAcademicStatus(dev.leo.library.domain.model.AcademicStatus.WITHDRAWN);
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(7), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(userService.findEntityById(1L)).thenReturn(user);
+
+        assertThatThrownBy(() -> service.requestLoan(dto, 1L)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void returnLoan_chargesOverdueFineAndAssignsQueue() {
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+        when(loanStatusRepository.findByName("RETURNED")).thenReturn(Optional.of(returnedStatus));
+
+        service.returnLoan(1L, null);
+
+        verify(fineService).chargeOverdueIfLate(eq(loan), any());
+        verify(reservationService).assignCopyToNextInQueue(copy);
+    }
+
+    @Test
+    void reportLost_usesCopyPriceAndMarksCopyLost() {
+        copy.setPrice(new java.math.BigDecimal("50.00"));
+        LoanStatusEntity lost = LoanStatusEntity.builder().id(9L).name("LOST").build();
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+        when(loanStatusRepository.findByName("LOST")).thenReturn(Optional.of(lost));
+
+        service.reportLost(1L, null, "Se perdió");
+
+        assertThat(copy.getStatus()).isEqualTo(CopyStatus.LOST);
+        verify(fineService).registerFine(eq(user), eq(loan), eq(dev.leo.library.domain.model.FineType.LOST),
+                eq(new java.math.BigDecimal("50.00")), any());
+    }
+
+    @Test
+    void reportLost_throws_whenNoAmountAndNoPrice() {
+        when(loanRepository.findById(1L)).thenReturn(Optional.of(loan));
+
+        assertThatThrownBy(() -> service.reportLost(1L, null, null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void requestLoan_throws_whenBookIsDeactivated() {
+        copy.getBook().setActive(false);
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(7), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+
+        assertThatThrownBy(() -> service.requestLoan(dto, 1L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("desactivado");
+        verify(loanRepository, never()).save(any(LoanEntity.class));
+    }
+
+    @Test
+    void save_throws_whenBookIsDeactivated() {
+        copy.getBook().setActive(false);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+
+        assertThatThrownBy(() -> service.save(request)).isInstanceOf(IllegalStateException.class);
+        verify(loanRepository, never()).save(any(LoanEntity.class));
+    }
+
+    // ── un ejemplar solo admite una solicitud pendiente ───────────────────────
+
+    @Test
+    void requestLoan_throws_whenCopyWasAlreadyRequestedByAnotherUser() {
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(7), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(loanRepository.existsByBookCopyIdAndLoanStatus_Name(1L, "REQUESTED")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.requestLoan(dto, 1L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ya fue solicitado");
+        verify(loanRepository, never()).save(any(LoanEntity.class));
+    }
+
+    @Test
+    void requestLoanFromCatalog_throws_whenCopyWasAlreadyRequestedByAnotherUser() {
+        LoanRequestDto dto = new LoanRequestDto(1L, LocalDateTime.now().plusDays(7), null);
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(loanRepository.existsByBookCopyIdAndLoanStatus_Name(1L, "REQUESTED")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.requestLoanFromCatalog(10L, dto, 1L)).isInstanceOf(IllegalStateException.class);
+        verify(loanRepository, never()).save(any(LoanEntity.class));
+    }
+
+    @Test
+    void save_throws_whenCopyHasAPendingRequest() {
+        when(bookCopyRepository.findById(1L)).thenReturn(Optional.of(copy));
+        when(loanRepository.existsByBookCopyIdAndLoanStatus_Name(1L, "REQUESTED")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.save(request)).isInstanceOf(IllegalStateException.class);
     }
 }

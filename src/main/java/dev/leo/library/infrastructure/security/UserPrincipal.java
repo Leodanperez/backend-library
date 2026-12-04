@@ -17,5 +17,8 @@ public record UserPrincipal(UserEntity user) implements UserDetails {
 
     @Override public String getPassword() { return user.getPassword(); }
     @Override public String getUsername() { return user.getEmail(); }
+    @Override public boolean isAccountNonLocked() {
+        return user.getLockedUntil() == null || user.getLockedUntil().isBefore(java.time.Instant.now());
+    }
     @Override public boolean isEnabled() { return user.isActive(); }
 }

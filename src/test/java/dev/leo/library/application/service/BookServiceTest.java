@@ -35,6 +35,8 @@ class BookServiceTest {
     @Mock private LoanJpaRepository loanRepository;
     @Mock private AuthorService authorService;
     @Mock private CategoryService categoryService;
+    @Mock private PublisherService publisherService;
+    @Mock private dev.leo.library.infrastructure.adapter.output.persistence.repository.ReservationJpaRepository reservationRepository;
     @InjectMocks private BookService service;
 
     private BookEntity book;
@@ -50,7 +52,7 @@ class BookServiceTest {
                 .id(1L).title("Cien años de soledad").isbn("978-0-06-088328-7")
                 .author(author).category(category).active(true).build();
         request = new BookRequest("Cien años de soledad", "978-0-06-088328-7",
-                "A novel", 1967, 417, "Spanish", "Editorial Sudamericana", null, 1L, 1L);
+                "A novel", 1967, 417, "Spanish", null, null, 1L, null, 1L);
     }
 
     @Test
@@ -115,7 +117,7 @@ class BookServiceTest {
 
     @Test
     void save_skipsIsbnCheck_whenIsbnIsNull() {
-        BookRequest noIsbn = new BookRequest("El Aleph", null, null, 1949, 125, "Spanish", null, null, 1L, 1L);
+        BookRequest noIsbn = new BookRequest("El Aleph", null, null, 1949, 125, "Spanish", null, null, 1L, null, 1L);
         when(authorService.findEntityById(1L)).thenReturn(author);
         when(categoryService.findEntityById(1L)).thenReturn(category);
         when(repository.save(any(BookEntity.class))).thenReturn(book);
@@ -140,7 +142,7 @@ class BookServiceTest {
     @Test
     void update_throwsIllegalStateException_whenNewIsbnAlreadyTaken() {
         BookRequest newIsbn = new BookRequest("Cien años", "978-NEW-ISBN",
-                null, null, null, null, null, null, 1L, 1L);
+                null, null, null, null, null, null, 1L, null, 1L);
         when(repository.findById(1L)).thenReturn(Optional.of(book));
         when(repository.existsByIsbn("978-NEW-ISBN")).thenReturn(true);
 
@@ -177,5 +179,35 @@ class BookServiceTest {
         service.delete(1L);
 
         verify(repository).delete(book);
+    }
+
+    @Test
+    void detailCatalog_marksTheCopyReservedForTheUserAndTheReservationState() {
+        var reserved = dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity.builder()
+                .id(5L).code("C-5").book(book).status(dev.leo.library.domain.model.CopyStatus.RESERVED)
+                .condition(dev.leo.library.domain.model.CopyCondition.GOOD).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookCopyRepository.findByBookId(1L)).thenReturn(List.of(reserved));
+        when(reservationRepository.findFirstByBookCopyIdAndUserIdAndStatus(5L, 9L, dev.leo.library.domain.model.ReservationStatus.READY))
+                .thenReturn(Optional.of(new dev.leo.library.infrastructure.adapter.output.persistence.entity.ReservationEntity()));
+
+        var detail = service.detailCatalog(1L, 9L);
+
+        assertThat(detail.myReservationStatus()).isEqualTo("READY");
+        assertThat(detail.copies().get(0).reservedForMe()).isTrue();
+    }
+
+    @Test
+    void detailCatalog_doesNotExposeAReservedCopyToAnotherUser() {
+        var reserved = dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity.builder()
+                .id(5L).code("C-5").book(book).status(dev.leo.library.domain.model.CopyStatus.RESERVED)
+                .condition(dev.leo.library.domain.model.CopyCondition.GOOD).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(book));
+        when(bookCopyRepository.findByBookId(1L)).thenReturn(List.of(reserved));
+
+        var detail = service.detailCatalog(1L, 3L);
+
+        assertThat(detail.myReservationStatus()).isNull();
+        assertThat(detail.copies().get(0).reservedForMe()).isFalse();
     }
 }

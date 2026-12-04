@@ -51,6 +51,13 @@ public class JWTAuthFilter extends OncePerRequestFilter {
                     var auth = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
                     auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(auth);
+                    if (userDetails instanceof UserPrincipal principal && principal.user().isMustChangePassword()
+                            && !isAllowedWhenPasswordChangeRequired(request.getRequestURI())) {
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"error\":\"Debe cambiar su contraseña antes de continuar\",\"code\":\"PASSWORD_CHANGE_REQUIRED\"}");
+                        return;
+                    }
                 }
             }
         } catch (Exception e) {
@@ -58,5 +65,9 @@ public class JWTAuthFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isAllowedWhenPasswordChangeRequired(String uri) {
+        return uri.endsWith("/api/v1/auth/change-password") || uri.endsWith("/api/v1/auth/me") || uri.endsWith("/api/v1/auth/logout");
     }
 }

@@ -31,6 +31,8 @@ class BookCopyServiceTest {
 
     @Mock private BookCopyJpaRepository repository;
     @Mock private BookService bookService;
+    @Mock private ReservationService reservationService;
+    @Mock private LocationService locationService;
     @InjectMocks private BookCopyService service;
 
     private BookCopyEntity copy;
@@ -43,7 +45,7 @@ class BookCopyServiceTest {
         copy = BookCopyEntity.builder()
                 .id(1L).book(book).code("COPY-001")
                 .status(CopyStatus.AVAILABLE).condition(CopyCondition.GOOD).build();
-        request = new BookCopyRequest(1L, "COPY-001", CopyStatus.AVAILABLE, CopyCondition.GOOD, null, null, "A1");
+        request = new BookCopyRequest(1L, "COPY-001", CopyStatus.AVAILABLE, CopyCondition.GOOD, null, null, null);
     }
 
     @Test
@@ -217,5 +219,16 @@ class BookCopyServiceTest {
         assertThatThrownBy(() -> service.delete(1L))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("No se puede eliminar un ejemplar que está prestado");
+    }
+
+    @Test
+    void save_offersTheNewCopyToTheReservationQueue() {
+        when(repository.existsByCode("COPY-001")).thenReturn(false);
+        when(bookService.findEntityById(1L)).thenReturn(book);
+        when(repository.save(any(BookCopyEntity.class))).thenReturn(copy);
+
+        service.save(request);
+
+        verify(reservationService).assignCopyToNextInQueue(copy);
     }
 }

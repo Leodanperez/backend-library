@@ -23,7 +23,12 @@ public class GlobalExceptionHandler {
         LoanStatusNotFoundException.class,
         PublisherNotFoundException.class,
         LocationNotFoundException.class,
-        ExamNotFoundException.class
+        ExamNotFoundException.class,
+        FineNotFoundException.class,
+        LoanPolicyNotFoundException.class,
+        ReservationNotFoundException.class,
+        FacultyNotFoundException.class,
+        CareerNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Map<String, String> handleNotFound(RuntimeException ex) {

@@ -12,7 +12,8 @@ public record BookCatalogResponse(
         String coverUrl,
         String authorFullName,
         String category,
-        boolean available
+        boolean available,
+        boolean digital
 ) {
     public static BookCatalogResponse from(BookResponse book, boolean available) {
         return new BookCatalogResponse(
@@ -21,7 +22,8 @@ public record BookCatalogResponse(
                 book.publisher(), book.coverUrl(),
                 book.authorName(),
                 book.categoryName(),
-                available
+                available,
+                book.digital()
         );
     }
 }

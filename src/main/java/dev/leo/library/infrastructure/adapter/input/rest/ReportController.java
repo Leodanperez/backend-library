@@ -59,6 +59,15 @@ public class ReportController {
     }
 
     @Operation(summary = "Préstamos vencidos (morosos)")
+    @GetMapping("/top-digital")
+    public List<ReportResponse.TopDigital> topDigital(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "10") int limit) {
+        LocalDate end = to != null ? to : LocalDate.now();
+        return service.topDigital(from != null ? from : end.minusDays(30), end, limit);
+    }
+
     @GetMapping("/overdue")
     public PaginatedResponse<ReportResponse.OverdueLoan> overdue(
             @RequestParam(defaultValue = "1") int page,
@@ -79,6 +88,15 @@ public class ReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         LocalDate end = to != null ? to : LocalDate.now();
         return service.fineTotals(from != null ? from : end.minusDays(30), end);
+    }
+
+    @Operation(summary = "Multas por tipo y estado: deuda vigente, recaudado y condonado en el rango")
+    @GetMapping("/fines-breakdown")
+    public List<ReportResponse.FineBreakdown> finesBreakdown(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        LocalDate end = to != null ? to : LocalDate.now();
+        return service.fineBreakdown(from != null ? from : end.minusDays(30), end);
     }
 
     @Operation(summary = "Exportar préstamos a CSV")

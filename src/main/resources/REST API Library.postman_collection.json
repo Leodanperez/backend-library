@@ -5173,6 +5173,42 @@
                                       "response":  [
 
                                                    ]
+                                  },
+                                  {
+                                      "name":  "Stream SSE (tiempo real)",
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "type":  "text/javascript",
+                                                                       "exec":  [
+                                                                                    "pm.test(\"Respuesta exitosa (\u003c 400)\", function () {",
+                                                                                    "    pm.expect(pm.response.code).to.be.below(400);",
+                                                                                    "});"
+                                                                                ]
+                                                                   }
+                                                    }
+                                                ],
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "raw":  "{{base_url}}/notifications/stream",
+                                                                  "host":  [
+                                                                               "{{base_url}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "notifications",
+                                                                               "stream"
+                                                                           ]
+                                                              },
+                                                      "description":  "Conexion SSE: queda abierta y el servidor envia eventos: ready, notification (con el contador unread) y unread. En Postman crea la peticion como Server-Sent Events o usa un cliente EventSource con cookies."
+                                                  },
+                                      "response":  [
+
+                                                   ]
                                   }
                               ]
                  },

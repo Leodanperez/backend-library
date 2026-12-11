@@ -27,12 +27,25 @@ public class GlobalExceptionHandler {
         FineNotFoundException.class,
         LoanPolicyNotFoundException.class,
         ReservationNotFoundException.class,
+        DigitalNotFoundException.class,
         FacultyNotFoundException.class,
         CareerNotFoundException.class
     })
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Map<String, String> handleNotFound(RuntimeException ex) {
         return Map.of("error", ex.getMessage());
+    }
+
+    @ExceptionHandler(DownloadNotAllowedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public Map<String, String> handleDownloadNotAllowed(DownloadNotAllowedException ex) {
+        return Map.of("error", ex.getMessage());
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.CONTENT_TOO_LARGE)
+    public Map<String, String> handleUploadTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return Map.of("error", "El archivo supera el tamaño máximo permitido para subir");
     }
 
     @ExceptionHandler(IllegalStateException.class)

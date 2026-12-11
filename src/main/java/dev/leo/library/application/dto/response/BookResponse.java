@@ -24,6 +24,10 @@ public record BookResponse(
         Long categoryId,
         String categoryName,
         boolean active,
+        boolean digital,
+        boolean allowDownload,
+        String digitalFileName,
+        Long digitalSizeBytes,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -46,7 +50,9 @@ public record BookResponse(
                 authors,
                 b.getCategory().getId(),
                 b.getCategory().getName(),
-                b.isActive(), b.getCreatedAt(), b.getUpdatedAt()
+                b.isActive(),
+                b.isDigital(), b.isAllowDownload(), b.getDigitalFileName(), b.getDigitalSizeBytes(),
+                b.getCreatedAt(), b.getUpdatedAt()
         );
     }
 }

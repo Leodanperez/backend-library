@@ -212,8 +212,8 @@ Mientras la deuda pendiente supere `maxPendingFine`, el usuario no puede pedir, 
 
 | Rol | Puede |
 |-----|-------|
-| `ADMIN` | Todo, incluida la gestión de usuarios, facultades, carreras, políticas, condonar multas y ver la auditoría. |
-| `LIBRARIAN` | Gestionar catálogo, ejemplares, préstamos, multas (cobrar) y reservas. Ver usuarios y reportes. |
+| `ADMIN` | Todo, incluida la gestión de usuarios, facultades y carreras, condonar multas y ver la auditoría. |
+| `LIBRARIAN` | Gestionar catálogo, ejemplares, préstamos, multas (cobrar), reservas y políticas de préstamo. Ver usuarios y reportes. |
 | `STUDENT`, `TEACHER`, `STAFF` | Ver el catálogo, solicitar préstamos, reservar, ver sus préstamos, multas, reservas y notificaciones. |
 
 Cualquier usuario autenticado puede ver sus notificaciones (`/notifications/my`) y consultar `GET /auth/me`.
@@ -240,3 +240,12 @@ Cualquier usuario autenticado puede ver sus notificaciones (`/notifications/my`)
 5. Al devolver, el bibliotecario registra la devolución. Si hubo atraso, el sistema genera la multa y el bibliotecario la cobra.
 6. Si había una cola de reservas, el ejemplar pasa al siguiente usuario.
 7. El administrador revisa el panel (`/reports/dashboard`) y exporta los reportes en CSV.
+
+## Libros digitales (PDF)
+
+- ADMIN/LIBRARIAN adjuntan un PDF al libro (POST /api/v1/books/{id}/digital, multipart `file` + `allowDownload`). Se valida que sea PDF real y el tamaño máximo (`MAX_UPLOAD_MB`, 50 por defecto). Se guarda en el servidor (`DIGITAL_STORAGE_PATH`, por defecto `./storage/digital`) con nombre UUID.
+- Cualquier usuario autenticado lee en línea: `GET /api/v1/books/{id}/digital/file`. No hay enlaces públicos.
+- La descarga (`GET .../digital/download`) solo se permite si el libro tiene `allowDownload=true` o si el usuario es personal. Se cambia con `PATCH .../digital/settings`.
+- Un libro digital puede no tener ejemplares físicos. El catálogo se filtra con `digital=true`.
+- Reportes: `GET /api/v1/reports/top-digital` y KPIs del dashboard (`digitalBooks`, `digitalReadsLast30Days`).
+- El modo solo lectura es una medida de uso, no protección contra copia.

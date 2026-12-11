@@ -30,9 +30,10 @@ public class CatalogController {
             @RequestParam(required = false) Long authorId,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String language,
+            @RequestParam(required = false) Boolean digital,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int perPage) {
-        return bookUseCase.searchCatalog(q, authorId, categoryId, language, page, perPage);
+        return bookUseCase.searchCatalog(q, authorId, categoryId, language, digital, page, perPage);
     }
 
     @GetMapping("/{id}")

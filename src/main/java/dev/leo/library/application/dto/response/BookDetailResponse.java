@@ -20,6 +20,10 @@ public record BookDetailResponse(
         String category,
         int availableCopies,
         boolean available,
+        /** El libro tiene edición digital y el usuario puede leerla en línea. */
+        boolean digital,
+        /** Además de leerla, se permite descargar el PDF. */
+        boolean allowDownload,
         /** El usuario que consulta ya tiene este libro solicitado o en préstamo. */
         boolean requestedByMe,
         /** Estado de la reserva activa del usuario sobre este libro (WAITING o READY), o null. */
@@ -49,6 +53,8 @@ public record BookDetailResponse(
                 book.categoryName(),
                 (int) available,
                 available > 0,
+                book.digital(),
+                book.allowDownload(),
                 requestedByMe,
                 myReservationStatus,
                 copyInfos

@@ -2,6 +2,7 @@ package dev.leo.library.infrastructure.adapter.input.rest;
 
 import dev.leo.library.application.dto.response.NotificationResponse;
 import dev.leo.library.application.service.NotificationService;
+import dev.leo.library.infrastructure.adapter.output.sse.NotificationStream;
 import dev.leo.library.infrastructure.security.UserPrincipal;
 import dev.leo.library.shared.dto.PaginatedResponse;
 import dev.leo.library.shared.dto.SuccessResponse;
@@ -9,9 +10,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Map;
 
@@ -22,6 +25,13 @@ import java.util.Map;
 public class NotificationController {
 
     private final NotificationService service;
+    private final NotificationStream stream;
+
+    @Operation(summary = "Recibir mis notificaciones en tiempo real (SSE)")
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@AuthenticationPrincipal UserPrincipal principal) {
+        return stream.subscribe(principal.user().getId());
+    }
 
     @Operation(summary = "Listar mis notificaciones")
     @GetMapping("/my")

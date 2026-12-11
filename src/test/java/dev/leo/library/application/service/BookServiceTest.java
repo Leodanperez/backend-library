@@ -36,6 +36,7 @@ class BookServiceTest {
     @Mock private AuthorService authorService;
     @Mock private CategoryService categoryService;
     @Mock private PublisherService publisherService;
+    @Mock private dev.leo.library.domain.port.output.DigitalFileStoragePort digitalStorage;
     @Mock private dev.leo.library.infrastructure.adapter.output.persistence.repository.ReservationJpaRepository reservationRepository;
     @InjectMocks private BookService service;
 
@@ -209,5 +210,26 @@ class BookServiceTest {
 
         assertThat(detail.myReservationStatus()).isNull();
         assertThat(detail.copies().get(0).reservedForMe()).isFalse();
+    }
+
+    @Test
+    void delete_removesTheDigitalFileOfTheBook() {
+        book.setDigitalFileKey("11111111-1111-1111-1111-111111111111.pdf");
+        when(repository.findById(1L)).thenReturn(Optional.of(book));
+
+        service.delete(1L);
+
+        verify(repository).delete(book);
+        verify(digitalStorage).delete("11111111-1111-1111-1111-111111111111.pdf");
+    }
+
+    @Test
+    void delete_doesNotTouchTheStorageWhenTheBookHasNoDigitalEdition() {
+        when(repository.findById(1L)).thenReturn(Optional.of(book));
+
+        service.delete(1L);
+
+        verify(repository).delete(book);
+        verifyNoInteractions(digitalStorage);
     }
 }

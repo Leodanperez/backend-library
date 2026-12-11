@@ -45,9 +45,9 @@ public class LoanPolicyController {
         return useCase.findById(id);
     }
 
-    @Operation(summary = "Actualizar política de préstamo (solo ADMIN)")
+    @Operation(summary = "Actualizar política de préstamo (ADMIN y LIBRARIAN)")
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LIBRARIAN')")
     public ResponseEntity<SuccessResponse> update(@PathVariable Long id, @Valid @RequestBody LoanPolicyRequest dto) {
         useCase.update(id, dto);
         return ResponseEntity.ok(SuccessResponse.of(HttpStatus.OK.value(), "Política actualizada correctamente"));

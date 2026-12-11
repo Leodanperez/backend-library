@@ -15,6 +15,11 @@ public class BookSpec {
     private BookSpec() {}
 
     public static Specification<BookEntity> filter(String q, Long authorId, Long categoryId, String language, Boolean active) {
+        return filter(q, authorId, categoryId, language, active, null);
+    }
+
+    /** digital: true solo libros con edición digital (PDF), false solo los que no la tienen, null todos. */
+    public static Specification<BookEntity> filter(String q, Long authorId, Long categoryId, String language, Boolean active, Boolean digital) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (q != null && !q.isBlank()) {
@@ -35,6 +40,8 @@ public class BookSpec {
             if (categoryId != null) predicates.add(cb.equal(root.get("category").get("id"), categoryId));
             if (language != null && !language.isBlank())
                 predicates.add(cb.like(cb.lower(root.get("language")), "%" + language.toLowerCase() + "%"));
+            if (digital != null)
+                predicates.add(digital ? cb.isNotNull(root.get("digitalFileKey")) : cb.isNull(root.get("digitalFileKey")));
             if (active != null)     predicates.add(cb.equal(root.get("active"), active));
             return cb.and(predicates.toArray(new Predicate[0]));
         };

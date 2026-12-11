@@ -8,6 +8,8 @@ import dev.leo.library.application.dto.response.BookCopyResponse;
 import dev.leo.library.application.dto.response.SelectOptionsResponse.SelectItem;
 import dev.leo.library.domain.exception.BookNotFoundException;
 import dev.leo.library.domain.model.CopyStatus;
+import dev.leo.library.domain.port.output.DigitalFileStoragePort;
+import dev.leo.library.shared.tx.TransactionHooks;
 import dev.leo.library.domain.model.ReservationStatus;
 import dev.leo.library.domain.port.input.BookUseCase;
 import dev.leo.library.infrastructure.adapter.output.persistence.adapter.BookSpec;
@@ -38,6 +40,7 @@ public class BookService implements BookUseCase {
     private final LoanJpaRepository loanRepository;
     private final AuthorService authorService;
     private final PublisherService publisherService;
+    private final DigitalFileStoragePort digitalStorage;
     private final dev.leo.library.infrastructure.adapter.output.persistence.repository.ReservationJpaRepository reservationRepository;
 
     private PublisherEntity resolvePublisher(Long publisherId) {
@@ -73,9 +76,9 @@ public class BookService implements BookUseCase {
     }
 
     @Override
-    public PaginatedResponse<BookCatalogResponse> searchCatalog(String q, Long authorId, Long categoryId, String language, int page, int perPage) {
+    public PaginatedResponse<BookCatalogResponse> searchCatalog(String q, Long authorId, Long categoryId, String language, Boolean digital, int page, int perPage) {
         Page<BookEntity> result = repository.findAll(
-                BookSpec.filter(q, authorId, categoryId, language, true),
+                BookSpec.filter(q, authorId, categoryId, language, true, digital),
                 PageRequest.of(page - 1, perPage, Sort.by("title").ascending())
         );
         List<Long> ids = result.getContent().stream().map(BookEntity::getId).toList();
@@ -174,6 +177,9 @@ public class BookService implements BookUseCase {
     @Override
     @Transactional
     public void delete(Long id) {
-        repository.delete(findEntityById(id));
+        BookEntity book = findEntityById(id);
+        String digitalKey = book.getDigitalFileKey();
+        repository.delete(book);
+        if (digitalKey != null) TransactionHooks.afterCommit(() -> digitalStorage.delete(digitalKey));
     }
 }

@@ -12,7 +12,7 @@ import java.util.Set;
 public interface BookUseCase {
     List<SelectItem> findAllForSelect();
     PaginatedResponse<BookResponse> findAll(String q, Long authorId, Long categoryId, String language, Boolean active, int page, int perPage);
-    PaginatedResponse<BookCatalogResponse> searchCatalog(String q, Long authorId, Long categoryId, String language, int page, int perPage);
+    PaginatedResponse<BookCatalogResponse> searchCatalog(String q, Long authorId, Long categoryId, String language, Boolean digital, int page, int perPage);
     BookDetailResponse detailCatalog(Long id, Long userId);
     Set<Long> findAvailableBookIds(List<Long> bookIds);
     BookResponse findById(Long id);

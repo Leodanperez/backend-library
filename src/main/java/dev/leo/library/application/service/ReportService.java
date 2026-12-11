@@ -2,7 +2,9 @@ package dev.leo.library.application.service;
 
 import dev.leo.library.application.dto.response.ReportResponse;
 import dev.leo.library.domain.model.CopyStatus;
+import dev.leo.library.domain.model.DigitalAccessType;
 import dev.leo.library.domain.model.FineStatus;
+import dev.leo.library.domain.model.FineType;
 import dev.leo.library.domain.model.ReservationStatus;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.BookCopyEntity;
 import dev.leo.library.infrastructure.adapter.output.persistence.entity.FineEntity;
@@ -58,7 +60,11 @@ public class ReportService {
                 em.createQuery("SELECT COUNT(r) FROM ReservationEntity r WHERE r.status = :s", Long.class)
                         .setParameter("s", ReservationStatus.READY).getSingleResult(),
                 (Long) fines[0],
-                (BigDecimal) fines[1]
+                (BigDecimal) fines[1],
+                count("SELECT COUNT(b) FROM BookEntity b WHERE b.active = true AND b.digitalFileKey IS NOT NULL"),
+                em.createQuery("SELECT COUNT(a) FROM DigitalAccessEntity a WHERE a.type = :t AND a.createdAt >= :d", Long.class)
+                        .setParameter("t", DigitalAccessType.READ)
+                        .setParameter("d", Instant.now().minus(30, ChronoUnit.DAYS)).getSingleResult()
         );
     }
 
@@ -92,6 +98,26 @@ public class ReportService {
                 .map(r -> new ReportResponse.TopBook((Long) r[0], (String) r[1], (Long) r[2])).toList();
     }
 
+    /** Libros digitales más leídos en el rango (cada lectura y descarga queda registrada al abrir el PDF). */
+    public List<ReportResponse.TopDigital> topDigital(LocalDate from, LocalDate to, int limit) {
+        validateRange(from, to);
+        int max = Math.min(Math.max(limit, 1), 100);
+        return em.createQuery("""
+                        SELECT b.id, b.title,
+                               SUM(CASE WHEN a.type = :read THEN 1 ELSE 0 END),
+                               SUM(CASE WHEN a.type = :download THEN 1 ELSE 0 END)
+                        FROM DigitalAccessEntity a JOIN a.book b
+                        WHERE a.createdAt >= :from AND a.createdAt < :to
+                        GROUP BY b.id, b.title
+                        ORDER BY SUM(CASE WHEN a.type = :read THEN 1 ELSE 0 END) DESC, b.title ASC
+                        """, Object[].class)
+                .setParameter("read", DigitalAccessType.READ).setParameter("download", DigitalAccessType.DOWNLOAD)
+                .setParameter("from", startOf(from)).setParameter("to", startOf(to.plusDays(1)))
+                .setMaxResults(max).getResultList().stream()
+                .map(r -> new ReportResponse.TopDigital((Long) r[0], (String) r[1], ((Number) r[2]).longValue(), ((Number) r[3]).longValue()))
+                .toList();
+    }
+
     public PaginatedResponse<ReportResponse.OverdueLoan> overdueLoans(int page, int perPage) {
         LocalDateTime now = LocalDateTime.now();
         long total = count(OVERDUE_COUNT, "now", now);
@@ -121,6 +147,27 @@ public class ReportService {
                 .setParameter("from", startOf(from)).setParameter("to", startOf(to.plusDays(1)))
                 .getResultList().stream()
                 .map(r -> new ReportResponse.FineTotals(((FineStatus) r[0]).name(), (Long) r[1], (BigDecimal) r[2])).toList();
+    }
+
+    /**
+     * Multas por tipo y estado. PENDING es la deuda vigente (sin filtro de fechas), PAID se filtra por fecha de pago
+     * y WAIVED por fecha de emisión.
+     */
+    public List<ReportResponse.FineBreakdown> fineBreakdown(LocalDate from, LocalDate to) {
+        validateRange(from, to);
+        return em.createQuery("""
+                        SELECT f.type, f.status, COUNT(f), COALESCE(SUM(f.amount), 0) FROM FineEntity f
+                        WHERE f.status = :pending
+                           OR (f.status = :paid AND f.paidAt >= :from AND f.paidAt < :to)
+                           OR (f.status = :waived AND f.createdAt >= :from AND f.createdAt < :to)
+                        GROUP BY f.type, f.status ORDER BY f.type, f.status
+                        """, Object[].class)
+                .setParameter("pending", FineStatus.PENDING).setParameter("paid", FineStatus.PAID)
+                .setParameter("waived", FineStatus.WAIVED)
+                .setParameter("from", startOf(from)).setParameter("to", startOf(to.plusDays(1)))
+                .getResultList().stream()
+                .map(r -> new ReportResponse.FineBreakdown(((FineType) r[0]).name(), ((FineStatus) r[1]).name(),
+                        (Long) r[2], (BigDecimal) r[3])).toList();
     }
 
     // ---------- CSV ----------

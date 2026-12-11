@@ -21,12 +21,16 @@ public final class ReportResponse {
             long waitingReservations,
             long readyReservations,
             long pendingFinesCount,
-            BigDecimal pendingFinesAmount
+            BigDecimal pendingFinesAmount,
+            long digitalBooks,
+            long digitalReadsLast30Days
     ) {}
 
     public record PeriodCount(String period, long loans) {}
 
     public record TopBook(Long bookId, String title, long loans) {}
+
+    public record TopDigital(Long bookId, String title, long reads, long downloads) {}
 
     public record OverdueLoan(Long loanId, Long userId, String userName, String email, String phone,
                               String bookTitle, String copyCode, LocalDateTime dueDate, long daysOverdue) {}
@@ -34,4 +38,7 @@ public final class ReportResponse {
     public record Inventory(long totalCopies, Map<String, Long> byStatus, Map<String, Long> byLocation) {}
 
     public record FineTotals(String status, long count, BigDecimal amount) {}
+
+    /** Multas agrupadas por tipo (vencimiento, daño, pérdida...) y estado (pendiente, pagada, condonada). */
+    public record FineBreakdown(String type, String status, long count, BigDecimal amount) {}
 }

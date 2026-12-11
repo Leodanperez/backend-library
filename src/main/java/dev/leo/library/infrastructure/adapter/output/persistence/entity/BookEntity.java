@@ -60,6 +60,28 @@ public class BookEntity {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    /** Edición digital (PDF). Nombre interno en el almacenamiento; null si el libro no tiene versión digital. */
+    @Column(name = "digital_file_key", length = 80)
+    private String digitalFileKey;
+
+    @Column(name = "digital_file_name", length = 255)
+    private String digitalFileName;
+
+    @Column(name = "digital_size_bytes")
+    private Long digitalSizeBytes;
+
+    @Column(name = "digital_uploaded_at")
+    private Instant digitalUploadedAt;
+
+    /** Si es false el PDF solo se puede leer en línea. */
+    @Builder.Default
+    @Column(name = "allow_download", nullable = false, columnDefinition = "boolean default false")
+    private boolean allowDownload = false;
+
+    public boolean isDigital() {
+        return digitalFileKey != null;
+    }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
